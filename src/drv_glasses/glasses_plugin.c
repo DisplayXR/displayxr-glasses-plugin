@@ -56,6 +56,7 @@ supported_api_bits(void)
 	uint32_t bits = 0;
 #if defined(_WIN32)
 	bits |= XRT_DP_API_BIT_D3D11;
+	bits |= XRT_DP_API_BIT_D3D12;
 #endif
 #if defined(XRT_HAVE_VULKAN)
 	bits |= XRT_DP_API_BIT_VK;
@@ -266,8 +267,12 @@ static struct xrt_plugin_iface g_glasses_iface = {
 #else
     .create_dp_vk = NULL,
 #endif
-    // Phase 1/3: D3D12, GL, Metal DPs.
+#if defined(_WIN32)
+    .create_dp_d3d12 = glasses_dp_factory_d3d12,
+#else
     .create_dp_d3d12 = NULL,
+#endif
+    // Phase 3: GL and Metal DPs.
     .create_dp_gl = NULL,
     .create_dp_metal = NULL,
 
