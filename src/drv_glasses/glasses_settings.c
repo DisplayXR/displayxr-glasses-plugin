@@ -15,7 +15,7 @@
  * | SCREEN_SCALE       | 0.25 – 4                     | 1                  |
  * | IPD_MM             | 50 – 80                      | 63                 |
  * | NECK_MODEL         | 0, 1                         | 1                  |
- * | AUTO_SBS           | 0, 1                         | 1                  |
+ * | AUTO_SBS           | 0, 1                         | 0                  |
  * | IMU_BACKEND        | auto, none, sim              | auto               |
  * | PREDICTION_MS      | 0 – 50                       | 16                 |
  * | DEBUG_CRASH        | 0, 1 (dev, Windows)          | 0                  |
@@ -153,7 +153,7 @@ glasses_settings_load(void)
 	s->screen_scale = get_float("SCREEN_SCALE", 1.0f, 0.25f, 4.0f);
 	s->ipd_m = get_float("IPD_MM", 63.0f, 50.0f, 80.0f) * 0.001f;
 	s->neck_model = get_bool("NECK_MODEL", true);
-	s->auto_sbs = get_bool("AUTO_SBS", true);
+	s->auto_sbs = get_bool("AUTO_SBS", false); // off until the timing change is validated on hardware
 	s->prediction_ms = get_float("PREDICTION_MS", 16.0f, 0.0f, 50.0f);
 	s->claim_any = setting_get("CLAIM", buf, sizeof(buf)) && strcmp(buf, "any") == 0;
 #if defined(_WIN32)

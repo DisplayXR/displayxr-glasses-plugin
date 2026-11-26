@@ -23,6 +23,7 @@
  */
 
 #include "glasses_interface.h"
+#include "imu/imu_backend.h"
 
 #include "xrt/xrt_display_metrics.h"
 #include "xrt/xrt_display_processor_d3d11.h"
@@ -237,10 +238,40 @@ glasses_dp_d3d11_is_alpha_native(struct xrt_display_processor_d3d11 *xdp)
 	return true;
 }
 
+/*!
+ * The runtime's 2D/3D request. The glasses stay in SBS for the whole session
+ * (2D is drawn into both halves) so the monitor timing never changes under a
+ * live swapchain; only an explicit request leaves SBS.
+ */
+static bool
+glasses_dp_d3d11_request_display_mode(struct xrt_display_processor_d3d11 *xdp, bool enable_3d)
+{
+	(void)xdp;
+	if (enable_3d) {
+		glasses_imu_request_sbs(true);
+	}
+	return true;
+}
+
+static bool
+glasses_dp_d3d11_get_hardware_3d_state(struct xrt_display_processor_d3d11 *xdp, bool *out_is_3d)
+{
+	(void)xdp;
+	int s = glasses_imu_get_sbs_state();
+	if (s < 0) {
+		return false; // unknown: no control channel to these glasses
+	}
+	*out_is_3d = s == 1;
+	return true;
+}
+
 static void
 glasses_dp_d3d11_destroy(struct xrt_display_processor_d3d11 *xdp)
 {
 	struct glasses_dp_d3d11 *dp = glasses_dp(xdp);
+	if (g_glasses.settings.auto_sbs) {
+		glasses_imu_request_sbs(false);
+	}
 	if (dp->vs) {
 		dp->vs->Release();
 	}
@@ -308,9 +339,14 @@ glasses_dp_factory_d3d11(void *d3d11_device,
 #ifdef XRT_DP_D3D11_HAS_SCANOUT_CAPS
 	dp->base.get_scanout_caps = glasses_dp_d3d11_get_scanout_caps;
 #endif
-	// request_display_mode (switch the glasses to SBS over USB) lands with the
-	// XREAL MCU protocol port in Phase 2; until then the user switches the
-	// glasses to 3D with their button.
+	dp->base.request_display_mode = glasses_dp_d3d11_request_display_mode;
+	dp->base.get_hardware_3d_state = glasses_dp_d3d11_get_hardware_3d_state;
+
+	// AUTO_SBS: put the glasses in 3D for the life of this DP (the 2D mode is
+	// served inside SBS), back to 2D on destroy.
+	if (g_glasses.settings.auto_sbs) {
+		glasses_imu_request_sbs(true);
+	}
 
 	ID3DBlob *blob = nullptr;
 	if (FAILED(compile_shader(k_vs_source, "vs_5_0", &blob))) {

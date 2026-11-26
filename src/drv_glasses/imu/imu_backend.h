@@ -56,6 +56,18 @@ glasses_imu_sim_create(void);
 struct glasses_imu_backend *
 glasses_imu_xreal_air_create(void);
 
+/*!
+ * Ask the glasses to switch to 3D side-by-side (3840x1080) or back to 2D
+ * (1920x1080). Any thread; applied by the IMU thread, which owns the control
+ * interface. No-op for glasses without a control channel.
+ */
+void
+glasses_imu_request_sbs(bool sbs);
+
+//! Glasses' reported mode: 1 = SBS, 0 = 2D, -1 = unknown / no control channel.
+int
+glasses_imu_get_sbs_state(void);
+
 #ifdef __cplusplus
 }
 #endif

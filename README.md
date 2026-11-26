@@ -37,7 +37,8 @@ dependencies, and `tests/test_geometry.c` tests it against an independent ray-ca
 | Vulkan DP | SBS **head-locked only** (blit); warp shader is TODO |
 | D3D12 / GL / Metal DPs | TODO (Phases 1 and 3) |
 | Sim IMU (`IMU_BACKEND=sim`) | written; exercises world-lock with no glasses |
-| XREAL Air IMU + SBS-switch command | **stub**: port from upstream Monado `xreal_air` (BSL-1.0), see `imu/imu_xreal_air.c` |
+| XREAL Air IMU + SBS-switch command | ported from upstream Monado `xreal_air` (BSL-1.0) onto hidapi: handshake, per-unit calibration, 1 kHz samples, `W_DISP_MODE`. Builds; **not yet run against real glasses** |
+| `AUTO_SBS` (switch to 3D per session) | implemented, **off by default** until the mid-session timing change is checked on hardware |
 | Glasses EDID ids | unknown: read them off real units (Phase 0c); monitor-signature heuristic for now |
 | Installer provenance allowlist | TODO (copy the runtime's `installer/gen_allowlist_nsh.cmake`) |
 | Linux / macOS packaging, Android | Phases 3 and 5 |
@@ -80,7 +81,8 @@ The runtime pin is `v2.70.8`. It needs `get_viewer_policy`, the host's `get_sett
    (world-locked), and stay still after `LOCK_MODE=head`.
 2. **Baseline without this plug-in (Phase 0a):** put the glasses in SBS with their button, then run
    `sim_display` with `OUTPUT=squeezed` and `START_3D=1`. That proves the stereo path end to end.
-3. **XREAL Air**, once the IMU port lands: plug in, switch to 3D, and run any DisplayXR app fullscreen on the
-   glasses.
+3. **XREAL Air / Air 2 / Air 2 Pro / Air 2 Ultra:** plug in, switch the glasses to 3D (or set `AUTO_SBS=1`),
+   and run any DisplayXR app fullscreen on the glasses. The log should show `glasses xreal: opened 3318:…`, then
+   `per-unit IMU calibration loaded`. If it doesn't, `IMU_BACKEND=none` falls back to head-locked.
 
 Weave scope is `SCANOUT`: hosted apps go fullscreen on the glasses, and windowed apps go through the shell.
