@@ -36,8 +36,23 @@ set(GLASSES_BIN_DIR "${CMAKE_INSTALL_PREFIX}/bin")
 # No cert/secret lives in this repo — mirrors the runtime + Leia plug-in.
 set(SIGN_CMD "$ENV{SIGN_CMD}" CACHE STRING "Code-signing command for installer/uninstaller (empty = unsigned)")
 
+# ADR-054 N4b: the provenance allowlist row for the shipped DLL, hashed from the
+# exact bytes in the install prefix right before makensis runs (see
+# gen_allowlist_nsh.cmake). Like the runtime's installer target, this packs what
+# `cmake --build ... --target install` last put in the prefix — build that first
+# (scripts/build-windows.bat does).
+set(GLASSES_ALLOWLIST_NSH "${CMAKE_CURRENT_BINARY_DIR}/Allowlist.nsh")
+# makensis resolves `!include` against a native (backslash) path only.
+file(TO_NATIVE_PATH "${GLASSES_ALLOWLIST_NSH}" GLASSES_ALLOWLIST_NSH_NATIVE)
+
 add_custom_target(installer
+    COMMAND "${CMAKE_COMMAND}"
+        "-DBIN_DIR=${GLASSES_BIN_DIR}"
+        "-DVERSION=${GLASSES_VERSION}"
+        "-DOUT=${GLASSES_ALLOWLIST_NSH}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/gen_allowlist_nsh.cmake"
     COMMAND "${NSIS_EXECUTABLE}"
+        "/DALLOWLIST_NSH=${GLASSES_ALLOWLIST_NSH_NATIVE}"
         "/DVERSION=${GLASSES_VERSION}"
         "/DVERSION_MAJOR=${GLASSES_VERSION_MAJOR}"
         "/DVERSION_MINOR=${GLASSES_VERSION_MINOR}"

@@ -7,10 +7,10 @@
 ; at xrCreateInstance time. Mirrors the discovery contract in
 ; docs/specs/runtime/plugin-discovery.md (runtime repo).
 ;
-; TODO (Phase 1): add the provenance allowlist step (SHA-256 of the DLL under
-;   HKLM\Software\DisplayXR\Trust\Allowlist) — copy the runtime repo's
-;   installer/gen_allowlist_nsh.cmake. Without a signature or allowlist entry the
-;   Windows loader refuses the DLL (ADR-054 N4b).
+; It also allowlists the DLL's SHA-256 under
+; HKLM\Software\DisplayXR\Trust\Allowlist (ADR-054 N4b) — the plug-in is not
+; Authenticode-signed yet, and the Windows loader refuses an unsigned DLL that
+; is not allowlisted. See the "provenance allowlist" block below.
 
 ;--------------------------------
 ; Build-time definitions (passed from CMake):
@@ -61,6 +61,82 @@ AllowSkipFiles off
 !include "FileFunc.nsh"
 !include "x64.nsh"
 !include "LogicLib.nsh"
+
+;--------------------------------
+; ADR-054 N4b provenance allowlist.
+;
+; The runtime's loader refuses an unsigned plug-in unless its SHA-256 is under
+; HKLM\Software\DisplayXR\Trust\Allowlist. installer/gen_allowlist_nsh.cmake
+; computes the row for the exact DLL being packed (ALLOWLIST_NSH is passed by
+; installer/CMakeLists.txt); the macros write it at install and drop it at
+; uninstall. A hand-run makensis without the define builds an installer that
+; writes no row (a signed release needs none). Mirrors the runtime installer.
+!ifdef ALLOWLIST_NSH
+	!include "${ALLOWLIST_NSH}"
+!else
+	!macro DXR_ALLOWLIST_WRITE
+	!macroend
+	!macro DXR_ALLOWLIST_REMOVE
+	!macroend
+!endif
+
+; Rows would otherwise accumulate across in-place upgrades (each build writes
+; the digest of the DLL IT ships; the uninstaller only knows its own). So before
+; writing, and again at uninstall, delete every Allowlist value whose DATA
+; carries THIS installer's note "(DisplayXR XR Glasses installer " — the text
+; gen_allowlist_nsh.cmake writes. Rows any other installer, the dev scripts or
+; CI wrote carry other notes and are never touched. NSIS has no regex: scan the
+; data with a case-sensitive fixed-width window. Ported from the runtime's
+; DXR_ALLOWLIST_PURGE_OWN_FN; runs in the caller's (64-bit) registry view.
+!define DXR_ALLOWLIST_KEY "Software\DisplayXR\Trust\Allowlist"
+!define DXR_GLASSES_ALLOWLIST_OWN_NOTE "(DisplayXR XR Glasses installer "
+!macro DXR_GLASSES_ALLOWLIST_PURGE_OWN_FN PREFIX
+Function ${PREFIX}DxrGlassesAllowlistPurgeOwnRows
+	Push $0 ; value index
+	Push $1 ; value name
+	Push $2 ; value data
+	Push $3 ; note length
+	Push $4 ; data length
+	Push $5 ; scan position
+	Push $6 ; scan window / end
+	StrLen $3 "${DXR_GLASSES_ALLOWLIST_OWN_NOTE}"
+	StrCpy $0 0
+next_value:
+	ClearErrors
+	EnumRegValue $1 HKLM "${DXR_ALLOWLIST_KEY}" $0
+	IfErrors purge_done
+	StrCmp $1 "" purge_done
+	ClearErrors
+	ReadRegStr $2 HKLM "${DXR_ALLOWLIST_KEY}" $1
+	IfErrors keep_value ; not a string: not one of ours
+	StrLen $4 $2
+	StrCpy $5 0
+scan:
+	IntOp $6 $5 + $3
+	IntCmp $6 $4 0 0 keep_value ; window would run past the end
+	StrCpy $6 $2 $3 $5
+	StrCmpS $6 "${DXR_GLASSES_ALLOWLIST_OWN_NOTE}" own_value
+	IntOp $5 $5 + 1
+	Goto scan
+own_value:
+	DetailPrint "Allowlist: removing previous XR Glasses installer row $1 ($2)"
+	DeleteRegValue HKLM "${DXR_ALLOWLIST_KEY}" $1
+	Goto next_value ; the same index now names the next value
+keep_value:
+	IntOp $0 $0 + 1
+	Goto next_value
+purge_done:
+	Pop $6
+	Pop $5
+	Pop $4
+	Pop $3
+	Pop $2
+	Pop $1
+	Pop $0
+FunctionEnd
+!macroend
+!insertmacro DXR_GLASSES_ALLOWLIST_PURGE_OWN_FN ""
+!insertmacro DXR_GLASSES_ALLOWLIST_PURGE_OWN_FN "un."
 
 !define MUI_ABORTWARNING
 
@@ -115,6 +191,12 @@ Section "XR Glasses Plug-in" SecPlugin
 
 	; Install the plug-in DLL.
 	File "${BIN_DIR}\plugins\DisplayXR-XRGlasses.dll"
+
+	; Allowlist exactly these bytes (ADR-054 N4b) before registering, so the
+	; loader admits the DLL as soon as it is discoverable. Drop any row a
+	; previous version of this installer wrote first.
+	Call DxrGlassesAllowlistPurgeOwnRows
+	!insertmacro DXR_ALLOWLIST_WRITE
 
 	; ---------------------------------------------------------------
 	; Register at HKLM\Software\DisplayXR\DisplayProcessors\xr-glasses.
@@ -183,6 +265,11 @@ Section "Uninstall"
 	; DLL is gone.
 	DeleteRegKey HKLM "Software\DisplayXR\DisplayProcessors\xr-glasses"
 
+	; Remove our allowlist row(s): this build's digest, plus any row an older
+	; version of this installer left behind. Empty Trust keys go too.
+	Call un.DxrGlassesAllowlistPurgeOwnRows
+	!insertmacro DXR_ALLOWLIST_REMOVE
+
 	Delete "$INSTDIR\DisplayXR-XRGlasses.dll"
 	Delete "$INSTDIR\Uninstall.exe"
 	RMDir "$INSTDIR"
@@ -194,11 +281,8 @@ Section "Uninstall"
 SectionEnd
 
 ;--------------------------------
-; Section descriptions
-
-!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-	!insertmacro MUI_DESCRIPTION_TEXT ${SecPlugin} "DisplayXR XR Glasses display-processor plug-in (required)"
-!insertmacro MUI_FUNCTION_DESCRIPTION_END
+; (No section descriptions: there is no components page to show them on —
+; the template's MUI_FUNCTION_DESCRIPTION block only produced warning 6000s.)
 
 ;--------------------------------
 ; Installer functions
