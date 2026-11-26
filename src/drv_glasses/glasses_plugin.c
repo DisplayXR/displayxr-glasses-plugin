@@ -58,6 +58,9 @@ supported_api_bits(void)
 	bits |= XRT_DP_API_BIT_D3D11;
 	bits |= XRT_DP_API_BIT_D3D12;
 #endif
+#if defined(_WIN32) || defined(__APPLE__)
+	bits |= XRT_DP_API_BIT_GL;
+#endif
 #if defined(XRT_HAVE_VULKAN)
 	bits |= XRT_DP_API_BIT_VK;
 #endif
@@ -272,8 +275,12 @@ static struct xrt_plugin_iface g_glasses_iface = {
 #else
     .create_dp_d3d12 = NULL,
 #endif
-    // Phase 3: GL and Metal DPs.
-    .create_dp_gl = NULL,
+#if defined(_WIN32) || defined(__APPLE__)
+    .create_dp_gl = glasses_dp_factory_gl,
+#else
+    .create_dp_gl = NULL, // desktop Linux is Vulkan-only
+#endif
+    // Phase 3: Metal DP.
     .create_dp_metal = NULL,
 
     .destroy = glasses_plugin_destroy,

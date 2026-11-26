@@ -36,7 +36,8 @@ dependencies, and `tests/test_geometry.c` tests it against an independent ray-ca
 | D3D11 DP: SBS + world-locked warp | **verified on screen**: `cube_hosted_d3d11_win` with `IMU_BACKEND=sim` shows the warped, sweeping virtual screen (mono path, 16:9 panel). SBS path not yet seen on real glasses |
 | Vulkan DP: SBS + world-locked warp | render pass + GLSL warp (`shaders/glasses_warp.frag`, SPIR-V via the runtime's `spirv_shaders()`), same math as D3D11. Builds; **not yet run on screen** |
 | D3D12 DP: SBS + world-locked warp | same HLSL as D3D11 (`glasses_hlsl.h`), root constants, PSO built for the format from `set_output_format`. Covers the Unity provider's path. Builds; **not yet run on screen** |
-| GL / Metal DPs | TODO (Phase 3). Until then those APIs fall back to the runtime's sim_display DP on glasses, which is not correct glasses output |
+| OpenGL DP: SBS + world-locked warp | Windows (GLAD loaded per module) and macOS (system gl3.h); GL's bottom-left origin flipped on both output and atlas. Builds; shader strings validated as GLSL 3.30 core with glslangValidator; **not yet run on screen** |
+| Metal DP | TODO (Phase 3, macOS). Until then Metal apps fall back to the runtime's sim_display DP on glasses, which is not correct glasses output |
 | Sim IMU (`IMU_BACKEND=sim`) | written; exercises world-lock with no glasses |
 | XREAL Air IMU + SBS-switch command | ported from upstream Monado `xreal_air` (BSL-1.0) onto hidapi: handshake, per-unit calibration, 1 kHz samples, `W_DISP_MODE`. Builds; **not yet run against real glasses** |
 | Rokid Air / Max IMU + SBS-switch | ported from upstream Monado `rokid` (BSL-1.0), offsets cross-checked with `ar-drivers` (MIT). IMU over run-time-loaded libusb-1.0 (also does 2D/3D) or hidapi (IMU only). Builds; **not yet run against real glasses** |

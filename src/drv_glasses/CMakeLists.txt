@@ -60,7 +60,7 @@ if(XRT_HAVE_VULKAN)
     list(APPEND GLASSES_SOURCES glasses_dp_vk.c ${GLASSES_SHADER_HEADERS})
 endif()
 if(WIN32)
-    list(APPEND GLASSES_SOURCES glasses_hlsl.h glasses_dp_d3d11.cpp glasses_dp_d3d12.cpp glasses_debug_win.c)
+    list(APPEND GLASSES_SOURCES glasses_hlsl.h glasses_dp_d3d11.cpp glasses_dp_d3d12.cpp glasses_dp_gl.c glasses_debug_win.c)
 endif()
 
 add_library(DisplayXR-XRGlasses SHARED ${GLASSES_SOURCES})
@@ -81,6 +81,8 @@ if(WIN32)
         aux_math
         drv_includes
         d3d11 d3d12 d3dcompiler dxgi
+        # OpenGL DP: GLAD (loaded per module, see glasses_dp_gl.c) + opengl32.
+        aux_ogl opengl32
     )
     add_dependencies(DisplayXR-XRGlasses ${RUNTIME_TARGET})
     # Linker map + PDB so DEBUG_CRASH offsets resolve to functions.
