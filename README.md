@@ -1,0 +1,86 @@
+# DisplayXR XR Glasses plug-in
+
+Runs **any DisplayXR app, unchanged**, on consumer XR display glasses (XREAL, Viture, Rokid, RayNeo, …).
+That covers OpenXR test apps, Unity, Unreal, WebXR and the shell.
+
+It is a DisplayXR vendor display-processor plug-in (ADR-019), forked from `displayxr-vendor-template`. It
+makes no runtime changes.
+
+## How it works
+
+Glasses are a stereo display: in 3D mode the OS sees a **3840×1080 side-by-side** monitor, and each eye sees a
+virtual image about 4 m away.
+
+- **The virtual image is the "display".** `get_display_info` reports its size (from the model's FOV and
+  distance), and the nominal viewer sits at the virtual distance.
+- **The DP owns the eyes** (MANAGED, viewer policy `OWN`):
+  - *Head-locked:* the eyes stay fixed at `(±ipd/2, 0, d)`.
+  - *World-locked:* the eyes are rotated by the IMU head orientation about a neck pivot. The runtime's
+    ordinary Kooima path then renders each eye's exact off-axis view of a virtual screen pinned in space.
+    This works for every app class.
+- **`process_atlas` warps and packs.** Each output pixel's panel uv goes through a per-eye 3×3 homography to
+  virtual-screen uv, which is exactly the Kooima tile's uv. The mapping is exact at every depth, and using the
+  pose predicted to scan-out makes it a rotational timewarp. Pixels that fall outside the virtual screen are
+  black, which looks transparent on the glasses. When head-locked the homography is the identity, so this is
+  a plain SBS repack.
+
+The math, with its derivation, is in `src/drv_glasses/glasses_geometry.{h,c}`. It is pure C with no
+dependencies, and `tests/test_geometry.c` tests it against an independent ray-cast reference.
+
+## Status
+
+| Piece | State |
+|---|---|
+| Geometry / homography + unit tests | builds (MSVC 19.44), tests pass |
+| Plug-in entry, device, settings, monitor claim | builds; loads in runtime v2.70.8 dev build (allowlisted), wins the display with `CLAIM=any` |
+| D3D11 DP: SBS + world-locked warp | **verified on screen**: `cube_hosted_d3d11_win` with `IMU_BACKEND=sim` shows the warped, sweeping virtual screen (mono path, 16:9 panel). SBS path not yet seen on real glasses |
+| Vulkan DP | SBS **head-locked only** (blit); warp shader is TODO |
+| D3D12 / GL / Metal DPs | TODO (Phases 1 and 3) |
+| Sim IMU (`IMU_BACKEND=sim`) | written; exercises world-lock with no glasses |
+| XREAL Air IMU + SBS-switch command | **stub**: port from upstream Monado `xreal_air` (BSL-1.0), see `imu/imu_xreal_air.c` |
+| Glasses EDID ids | unknown: read them off real units (Phase 0c); monitor-signature heuristic for now |
+| Installer provenance allowlist | TODO (copy the runtime's `installer/gen_allowlist_nsh.cmake`) |
+| Linux / macOS packaging, Android | Phases 3 and 5 |
+
+Full plan: phases 0–5 (spike → generic SBS on Windows → XREAL IMU → Linux/macOS → more vendors → Android).
+
+## Settings
+
+Set them with `displayxr-cli dp set xr-glasses <KEY> <value>`, or the environment variable
+`DXR_DP_XR_GLASSES_<KEY>`. The full table is in `glasses_settings.c`. The main ones:
+
+| Key | Values | Notes |
+|---|---|---|
+| `LOCK_MODE` | `world` / `head` | live; `head` is forced when there is no IMU |
+| `RECENTER` | any new value | live; recentres the heading |
+| `IMU_BACKEND` | `auto` / `none` / `sim` | `sim` = scripted head sweep |
+| `CLAIM` | `auto` / `force` | `force` claims a 3840×1080 / 1920×1080 non-primary monitor without seeing the glasses on USB; `any` (dev) claims the first monitor at VERIFIED — also needs `displayxr-cli dp use xr-glasses` to beat an incumbent vendor |
+| `DEBUG_CRASH` | `0` / `1` | dev: log faulting module+offset on a hard fault (map with the `/MAP` file in the build dir) |
+| `MONITOR_EDID` | `ABC:1234` | claim exactly this monitor |
+| `VIRTUAL_DISTANCE_M`, `SCREEN_SCALE`, `IPD_MM`, `NECK_MODEL`, `PREDICTION_MS` | | optics / comfort |
+
+## Build
+
+```bat
+:: geometry tests only — no runtime, no GPU SDKs
+cmake -S . -B build-tests -G Ninja -DGLASSES_TESTS_ONLY=ON && cmake --build build-tests && ctest --test-dir build-tests
+
+:: the plug-in (VS 2022 + Ninja + Vulkan SDK, like the template); local runtime checkout for fast iteration
+cmake -S . -B build -G Ninja -DDXR_RUNTIME_SOURCE_DIR=..\displayxr-runtime
+cmake --build build
+```
+
+The runtime pin is `v2.70.8`. It needs `get_viewer_policy`, the host's `get_setting`, and the D3D11
+`get_eye_positions_at` slot.
+
+## Try it
+
+1. **No glasses:** on a second monitor set to 3840×1080 (or any non-primary 1920×1080), set `CLAIM=force` and
+   `IMU_BACKEND=sim`. Run `cube_hosted_d3d11_win`. The virtual screen should sweep left and right
+   (world-locked), and stay still after `LOCK_MODE=head`.
+2. **Baseline without this plug-in (Phase 0a):** put the glasses in SBS with their button, then run
+   `sim_display` with `OUTPUT=squeezed` and `START_3D=1`. That proves the stereo path end to end.
+3. **XREAL Air**, once the IMU port lands: plug in, switch to 3D, and run any DisplayXR app fullscreen on the
+   glasses.
+
+Weave scope is `SCANOUT`: hosted apps go fullscreen on the glasses, and windowed apps go through the shell.
