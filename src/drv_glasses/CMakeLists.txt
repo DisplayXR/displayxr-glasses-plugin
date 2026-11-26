@@ -44,6 +44,9 @@ set(GLASSES_SOURCES
     imu/imu_backend.c
     imu/imu_backend.h
     imu/imu_xreal_air.c
+    imu/imu_rokid.c
+    imu/glasses_libusb.c
+    imu/glasses_libusb.h
 )
 
 if(XRT_HAVE_VULKAN)
@@ -57,6 +60,8 @@ add_library(DisplayXR-XRGlasses SHARED ${GLASSES_SOURCES})
 target_include_directories(DisplayXR-XRGlasses PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(DisplayXR-XRGlasses PRIVATE GLASSES_HAVE_HIDAPI)
 target_link_libraries(DisplayXR-XRGlasses PRIVATE hidapi::hidapi)
+# dlopen() for the optional run-time libusb (empty on Windows).
+target_link_libraries(DisplayXR-XRGlasses PRIVATE ${CMAKE_DL_LIBS})
 
 # --- Link against the runtime ABI (same boundary as the template) --------
 if(WIN32)

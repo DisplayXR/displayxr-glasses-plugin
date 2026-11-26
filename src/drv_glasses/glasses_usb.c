@@ -17,7 +17,32 @@
 #include <hidapi.h>
 #endif
 
+#include <string.h>
+#include <wchar.h>
+
 static int g_cached_model = -2; // -2 = not scanned yet
+
+#ifdef GLASSES_HAVE_HIDAPI
+//! Does the (wide) USB product string contain the ASCII @p needle?
+static bool
+product_contains(const wchar_t *hay, const char *needle)
+{
+	if (hay == NULL) {
+		return false;
+	}
+	size_t n = strlen(needle);
+	for (; *hay != 0; hay++) {
+		size_t k = 0;
+		while (k < n && hay[k] != 0 && hay[k] == (wchar_t)(unsigned char)needle[k]) {
+			k++;
+		}
+		if (k == n) {
+			return true;
+		}
+	}
+	return false;
+}
+#endif
 
 int
 glasses_usb_find_model(void)
@@ -37,9 +62,11 @@ glasses_usb_find_model(void)
 			continue;
 		}
 		struct hid_device_info *devs = hid_enumerate(m->usb_vid, m->usb_pid);
-		if (devs != NULL) {
-			g_cached_model = (int)i;
-			U_LOG_I("glasses: found %s on USB (%04x:%04x)", m->name, m->usb_vid, m->usb_pid);
+		for (struct hid_device_info *d = devs; d != NULL && g_cached_model < 0; d = d->next) {
+			if (m->usb_product == NULL || product_contains(d->product_string, m->usb_product)) {
+				g_cached_model = (int)i;
+				U_LOG_I("glasses: found %s on USB (%04x:%04x)", m->name, m->usb_vid, m->usb_pid);
+			}
 		}
 		hid_free_enumeration(devs);
 	}

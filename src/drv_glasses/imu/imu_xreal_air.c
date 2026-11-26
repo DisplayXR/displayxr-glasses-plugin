@@ -93,27 +93,11 @@ static const struct xreal_product k_products[] = {
 };
 
 
-/*
- *
- * Display-mode requests from the DP (any thread) → applied on the IMU thread,
- * which owns the control interface.
- *
- */
-
-static volatile int g_wanted_display_mode = 0; // 0 = no request
-static volatile int g_current_display_mode = 0; // 0 = unknown
-
-void
-glasses_imu_request_sbs(bool sbs)
+//! XREAL display-mode code → shared state (1 SBS, 0 2D, -1 unknown).
+static int
+xreal_mode_to_state(int mode)
 {
-	g_wanted_display_mode = sbs ? XREAL_AIR_DISPLAY_MODE_3D : XREAL_AIR_DISPLAY_MODE_2D;
-}
-
-int
-glasses_imu_get_sbs_state(void)
-{
-	int m = g_current_display_mode;
-	return m == XREAL_AIR_DISPLAY_MODE_3D ? 1 : (m == XREAL_AIR_DISPLAY_MODE_2D ? 0 : -1);
+	return mode == XREAL_AIR_DISPLAY_MODE_3D ? 1 : (mode == XREAL_AIR_DISPLAY_MODE_2D ? 0 : -1);
 }
 
 
@@ -550,19 +534,18 @@ poll_control(struct imu_xreal *x)
 		if (n >= 24) {
 			const uint16_t action = (uint16_t)(buf[15] | (buf[16] << 8));
 			if (action == XREAL_AIR_MSG_R_DISP_MODE && buf[22] == 0) {
-				g_current_display_mode = buf[23];
+				glasses_imu_set_sbs_state(xreal_mode_to_state(buf[23]));
 			}
 		}
 	}
 
-	int wanted = g_wanted_display_mode;
-	if (wanted != 0 && wanted != g_current_display_mode) {
-		uint8_t mode = (uint8_t)wanted;
+	int want = glasses_imu_take_sbs_request();
+	if (want >= 0 && want != glasses_imu_get_sbs_state()) {
+		uint8_t mode = want ? XREAL_AIR_DISPLAY_MODE_3D : XREAL_AIR_DISPLAY_MODE_2D;
 		if (send_control(x, XREAL_AIR_MSG_W_DISP_MODE, &mode, 1)) {
-			g_current_display_mode = wanted;
-			U_LOG_I("glasses xreal: display mode → %s", wanted == XREAL_AIR_DISPLAY_MODE_3D ? "3D SBS" : "2D");
+			glasses_imu_set_sbs_state(want);
+			U_LOG_I("glasses xreal: display mode → %s", want ? "3D SBS" : "2D");
 		}
-		g_wanted_display_mode = 0;
 	}
 	return 0;
 }

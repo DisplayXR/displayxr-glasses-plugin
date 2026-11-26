@@ -79,6 +79,44 @@ glasses_imu_sim_create(void)
 
 /*
  *
+ * Display-mode requests: written by the DP (any thread), consumed by the IMU
+ * thread, which owns the glasses' control channel. Single word each, so plain
+ * volatile is enough: the latest request wins.
+ *
+ */
+
+static volatile int g_sbs_request = -1; // -1 none, 0 2D, 1 SBS
+static volatile int g_sbs_state = -1;   // -1 unknown, 0 2D, 1 SBS
+
+void
+glasses_imu_request_sbs(bool sbs)
+{
+	g_sbs_request = sbs ? 1 : 0;
+}
+
+int
+glasses_imu_get_sbs_state(void)
+{
+	return g_sbs_state;
+}
+
+int
+glasses_imu_take_sbs_request(void)
+{
+	int r = g_sbs_request;
+	g_sbs_request = -1;
+	return r;
+}
+
+void
+glasses_imu_set_sbs_state(int state)
+{
+	g_sbs_state = state;
+}
+
+
+/*
+ *
  * Dispatch.
  *
  */
@@ -89,6 +127,7 @@ glasses_imu_open(enum glasses_imu_kind kind)
 	switch (kind) {
 	case GLASSES_IMU_SIM: return glasses_imu_sim_create();
 	case GLASSES_IMU_XREAL_AIR: return glasses_imu_xreal_air_create();
+	case GLASSES_IMU_ROKID: return glasses_imu_rokid_create();
 	case GLASSES_IMU_NONE:
 	default: return NULL;
 	}

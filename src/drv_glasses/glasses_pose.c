@@ -100,7 +100,10 @@ imu_thread(void *ptr)
 {
 	(void)ptr;
 	struct m_imu_3dof fusion;
-	m_imu_3dof_init(&fusion, M_IMU_3DOF_USE_GRAVITY_DUR_20MS);
+	// Gravity-correction window as each upstream driver tunes it (Rokid's
+	// IMU wants the longer one).
+	m_imu_3dof_init(&fusion, g_pose.imu_kind == GLASSES_IMU_ROKID ? M_IMU_3DOF_USE_GRAVITY_DUR_300MS
+	                                                              : M_IMU_3DOF_USE_GRAVITY_DUR_20MS);
 
 	struct glasses_imu_backend *b = NULL;
 	int64_t next_open_ns = 0;
