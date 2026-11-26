@@ -250,6 +250,10 @@ Section "XR Glasses Plug-in" SecPlugin
 		${If} $0 != ""
 		${AndIf} ${FileExists} "$0\displayxr-service.exe"
 			DetailPrint "Restarting DisplayXR Service..."
+			; Exec starts the child in the current output directory. Left at
+			; $INSTDIR, the long-lived service would hold the plug-in folder as
+			; its working directory and no uninstall could remove it.
+			SetOutPath "$0"
 			Exec '"$0\displayxr-service.exe"'
 		${EndIf}
 	${EndIf}
@@ -270,14 +274,47 @@ Section "Uninstall"
 	Call un.DxrGlassesAllowlistPurgeOwnRows
 	!insertmacro DXR_ALLOWLIST_REMOVE
 
-	Delete "$INSTDIR\DisplayXR-XRGlasses.dll"
+	; Release the DLL before deleting it. The service maps plug-in DLLs once a
+	; client connects, and a plain Delete of a mapped DLL fails SILENTLY — the
+	; trap the Leia plug-in's uninstaller documents. Stop the service (as the
+	; installer does), and restart it at the end if it was running; it comes
+	; back without us, since the discovery key is already gone. An in-process
+	; app could still hold the DLL: /REBOOTOK then schedules the delete instead
+	; of leaving the file behind unnoticed.
+	nsExec::ExecToLog 'taskkill /f /im displayxr-service.exe'
+	Pop $1 ; 0 = a running service was stopped
+	${If} $1 == 0
+		Sleep 1500
+	${EndIf}
+
+	Delete /REBOOTOK "$INSTDIR\DisplayXR-XRGlasses.dll"
+	${If} ${RebootFlag}
+		DetailPrint "DisplayXR-XRGlasses.dll is in use; it will be removed at the next restart."
+	${EndIf}
 	Delete "$INSTDIR\Uninstall.exe"
+	; Step out of $INSTDIR first: a directory that is any process's working
+	; directory (including ours) cannot be removed.
+	SetOutPath "$TEMP"
 	RMDir "$INSTDIR"
 	RMDir "$PROGRAMFILES64\DisplayXR\Plugins"
 
 	DeleteRegKey HKLM "Software\DisplayXR\Plugins\XRGlasses"
 	DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\DisplayXRXRGlasses"
 	DeleteRegKey /ifempty HKLM "Software\DisplayXR\Plugins"
+
+	; Bring the service back if we stopped it.
+	${If} $1 == 0
+		ReadRegStr $0 HKLM "Software\DisplayXR\Runtime" "InstallPath"
+		${If} $0 != ""
+		${AndIf} ${FileExists} "$0\displayxr-service.exe"
+			DetailPrint "Restarting DisplayXR Service..."
+			; Exec starts the child in the current output directory. Left at
+			; $INSTDIR, the long-lived service would hold the plug-in folder as
+			; its working directory and no uninstall could remove it.
+			SetOutPath "$0"
+			Exec '"$0\displayxr-service.exe"'
+		${EndIf}
+	${EndIf}
 SectionEnd
 
 ;--------------------------------
