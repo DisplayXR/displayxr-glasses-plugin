@@ -34,7 +34,7 @@ dependencies, and `tests/test_geometry.c` tests it against an independent ray-ca
 | Geometry / homography + unit tests | builds (MSVC 19.44), tests pass |
 | Plug-in entry, device, settings, monitor claim | builds; loads in runtime v2.70.8 dev build (allowlisted), wins the display with `CLAIM=any` |
 | D3D11 DP: SBS + world-locked warp | **verified on screen**: `cube_hosted_d3d11_win` with `IMU_BACKEND=sim` shows the warped, sweeping virtual screen (mono path, 16:9 panel). SBS path not yet seen on real glasses |
-| Vulkan DP | SBS **head-locked only** (blit); warp shader is TODO |
+| Vulkan DP: SBS + world-locked warp | render pass + GLSL warp (`shaders/glasses_warp.frag`, SPIR-V via the runtime's `spirv_shaders()`), same math as D3D11. Builds; **not yet run on screen** |
 | D3D12 / GL / Metal DPs | TODO (Phases 1 and 3) |
 | Sim IMU (`IMU_BACKEND=sim`) | written; exercises world-lock with no glasses |
 | XREAL Air IMU + SBS-switch command | ported from upstream Monado `xreal_air` (BSL-1.0) onto hidapi: handshake, per-unit calibration, 1 kHz samples, `W_DISP_MODE`. Builds; **not yet run against real glasses** |

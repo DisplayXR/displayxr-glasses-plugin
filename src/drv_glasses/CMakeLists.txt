@@ -50,7 +50,14 @@ set(GLASSES_SOURCES
 )
 
 if(XRT_HAVE_VULKAN)
-    list(APPEND GLASSES_SOURCES glasses_dp_vk.c)
+    # GLSL -> SPIR-V headers with the runtime's spirv_shaders() (cmake/SPIR-V.cmake),
+    # the same path sim_display uses. Emits shaders/<name>.h in the binary dir.
+    spirv_shaders(GLASSES_SHADER_HEADERS
+        SOURCES
+        shaders/fullscreen.vert
+        shaders/glasses_warp.frag
+    )
+    list(APPEND GLASSES_SOURCES glasses_dp_vk.c ${GLASSES_SHADER_HEADERS})
 endif()
 if(WIN32)
     list(APPEND GLASSES_SOURCES glasses_dp_d3d11.cpp glasses_debug_win.c)
