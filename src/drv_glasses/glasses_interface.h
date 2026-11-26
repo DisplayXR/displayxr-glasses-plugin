@@ -33,6 +33,7 @@ struct xrt_display_processor;
 struct xrt_display_processor_d3d11;
 struct xrt_display_processor_d3d12;
 struct xrt_display_processor_gl;
+struct xrt_display_processor_metal;
 struct xrt_eye_positions;
 struct xrt_plugin_host_iface;
 
@@ -180,6 +181,14 @@ glasses_dp_factory_d3d12(void *d3d12_device,
                          void *d3d12_command_queue,
                          void *window_handle,
                          struct xrt_display_processor_d3d12 **out_xdp);
+#endif
+
+#if defined(__APPLE__)
+xrt_result_t
+glasses_dp_factory_metal(void *metal_device,
+                         void *command_queue,
+                         void *window_handle,
+                         struct xrt_display_processor_metal **out_xdp);
 #endif
 
 #if defined(_WIN32) || defined(__APPLE__)

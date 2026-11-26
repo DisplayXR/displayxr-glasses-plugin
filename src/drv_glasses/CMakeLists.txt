@@ -62,6 +62,12 @@ endif()
 if(WIN32)
     list(APPEND GLASSES_SOURCES glasses_hlsl.h glasses_dp_d3d11.cpp glasses_dp_d3d12.cpp glasses_dp_gl.c glasses_debug_win.c)
 endif()
+if(APPLE)
+    # Metal (+ GL via the system gl3.h). glasses_dp_metal.m is manual
+    # retain/release, like the runtime's sim_display Metal DP: no -fobjc-arc.
+    enable_language(OBJC)
+    list(APPEND GLASSES_SOURCES glasses_dp_metal.m glasses_dp_gl.c)
+endif()
 
 add_library(DisplayXR-XRGlasses SHARED ${GLASSES_SOURCES})
 target_include_directories(DisplayXR-XRGlasses PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -95,6 +101,9 @@ else()
         aux_math
         drv_includes
     )
+endif()
+if(APPLE)
+    target_link_libraries(DisplayXR-XRGlasses PRIVATE "-framework Metal" "-framework Foundation" "-framework OpenGL")
 endif()
 
 if(XRT_HAVE_VULKAN)
