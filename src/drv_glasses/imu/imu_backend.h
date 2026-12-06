@@ -59,6 +59,9 @@ glasses_imu_xreal_air_create(void);
 struct glasses_imu_backend *
 glasses_imu_rokid_create(void);
 
+struct glasses_imu_backend *
+glasses_imu_xreal_one_create(void);
+
 /*!
  * Ask the glasses to switch to 3D side-by-side (3840x1080) or back to 2D
  * (1920x1080). Any thread; applied by the IMU thread, which owns the control

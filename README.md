@@ -40,6 +40,7 @@ dependencies, and `tests/test_geometry.c` tests it against an independent ray-ca
 | Metal DP (macOS): SBS + world-locked warp | MSL port of the shared warp (no origin flips), manual retain/release like sim_display, pipeline built for the target's pixelFormat. **Written on Windows: never compiled** - first build is on a Mac |
 | Sim IMU (`IMU_BACKEND=sim`) | written; exercises world-lock with no glasses |
 | XREAL Air IMU + SBS-switch command | ported from upstream Monado `xreal_air` (BSL-1.0) onto hidapi: handshake, per-unit calibration, 1 kHz samples, `W_DISP_MODE`. Builds; **not yet run against real glasses** |
+| XREAL One IMU (`imu/imu_xreal_one.c`) | new protocol, not the Air's HID: the One streams 134-byte frames over its USB NCM network link (TCP `169.254.2.1:52998`). Read off the wire from a real unit (3318:0438); portable sockets (Winsock / POSIX, so Linux + Android too). **Verified against real glasses** with a standalone harness: 1 kHz, <1 ms latency, gravity on +Y; axis map checked by a wearer (turn / nod / tilt) through the XREAL Live View page on a Leia SR panel. Not yet run inside the runtime (needs the glasses on a DisplayPort-capable USB-C port so they show up as a monitor). One Pro PID unconfirmed: `MODEL=xreal-one` |
 | Rokid Air / Max IMU + SBS-switch | ported from upstream Monado `rokid` (BSL-1.0), offsets cross-checked with `ar-drivers` (MIT). IMU over run-time-loaded libusb-1.0 (also does 2D/3D) or hidapi (IMU only). Builds; **not yet run against real glasses** |
 | `AUTO_SBS` (switch to 3D per session) | implemented, **off by default** until the mid-session timing change is checked on hardware |
 | Viture | head-locked only (generic SBS). No open protocol; the official SDK is closed and its licence bars reverse engineering - an optional binding to a user-installed SDK needs legal sign-off first |
@@ -88,7 +89,8 @@ The runtime pin is `v2.70.8`. It needs `get_viewer_policy`, the host's `get_sett
 3. **XREAL Air / Air 2 / Air 2 Pro / Air 2 Ultra:** plug in, switch the glasses to 3D (or set `AUTO_SBS=1`),
    and run any DisplayXR app fullscreen on the glasses. The log should show `glasses xreal: opened 3318:…`, then
    `per-unit IMU calibration loaded`. If it doesn't, `IMU_BACKEND=none` falls back to head-locked.
-4. **Rokid Air / Max:** for the IMU *and* automatic 2D/3D switching, install libusb-1.0 (`libusb-1.0.dll` on PATH;
+4. **XREAL One:** plug into a USB-C port with DisplayPort (on a data-only port Windows sees only the USB parts: audio, HID and a "UsbNcm Host Device" network adapter at `169.254.2.10`). The log should show `glasses: found XREAL One on USB (3318:0438)`, then `glasses xreal-one: IMU stream connected`.
+5. **Rokid Air / Max:** for the IMU *and* automatic 2D/3D switching, install libusb-1.0 (`libusb-1.0.dll` on PATH;
    on Windows also bind the glasses' interface 2 to WinUSB, e.g. with Zadig). Without libusb the IMU is read
    through hidapi if the OS exposes that interface as HID. If USB detection misses the glasses, set
    `MODEL=rokid-max` or `MODEL=rokid-air`.

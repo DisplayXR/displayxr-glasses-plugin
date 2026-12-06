@@ -128,6 +128,7 @@ glasses_imu_open(enum glasses_imu_kind kind)
 	case GLASSES_IMU_SIM: return glasses_imu_sim_create();
 	case GLASSES_IMU_XREAL_AIR: return glasses_imu_xreal_air_create();
 	case GLASSES_IMU_ROKID: return glasses_imu_rokid_create();
+	case GLASSES_IMU_XREAL_ONE: return glasses_imu_xreal_one_create();
 	case GLASSES_IMU_NONE:
 	default: return NULL;
 	}
