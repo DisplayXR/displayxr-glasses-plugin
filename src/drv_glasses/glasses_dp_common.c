@@ -59,8 +59,10 @@ glasses_dp_compute_warp(uint32_t view_count,
 	glasses_pose_get(present_ns, &r);
 
 	// A 1920x1080-ish target means the glasses are in 2D mode: one image for
-	// both eyes, warped for the eye midpoint.
-	bool mono = target_height == 0 || (float)target_width / (float)target_height < 2.5f;
+	// both eyes, warped for the eye midpoint — unless SBS_LAYOUT=half says
+	// they are in Half SBS, where the same 16:9 signal carries both eyes.
+	bool mono = !g_glasses.settings.half_sbs &&
+	            (target_height == 0 || (float)target_width / (float)target_height < 2.5f);
 
 	for (int eye = 0; eye < 2; eye++) {
 		struct glasses_mat3 h;

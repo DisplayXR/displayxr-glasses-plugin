@@ -54,6 +54,10 @@ struct glasses_settings
 	float ipd_m;
 	bool neck_model;
 	bool auto_sbs;                //!< Switch the glasses to SBS over USB at session start.
+	//! SBS_LAYOUT=half: the glasses are in Half SBS (one 1920x1080 signal,
+	//! each eye squeezed into half the width), so a 16:9 target is still
+	//! drawn side by side instead of as one 2D image.
+	bool half_sbs;
 	float prediction_ms;          //!< Present-time prediction for the warp.
 	bool force_claim;             //!< CLAIM=force: claim a glasses-signature monitor without USB proof.
 	bool claim_any;               //!< CLAIM=any (dev): claim the first monitor, any resolution, at VERIFIED.
@@ -175,6 +179,23 @@ glasses_dp_factory_d3d11(void *d3d11_device,
                          void *d3d11_context,
                          void *window_handle,
                          struct xrt_display_processor_d3d11 **out_xdp);
+
+struct xrt_plugin_instance;
+struct xrt_screen_binding;
+
+/*!
+ * Per-screen D3D11 factory (ADR-047 D2 / ADR-060): a DP for the glasses
+ * monitor when another plug-in (e.g. leia-sr) is the session's primary, so
+ * one process can weave the Leia panel and drive the glasses at once. The DP
+ * confines its output to the segment canvas it is handed.
+ */
+xrt_result_t
+glasses_dp_factory_d3d11_for_screen(struct xrt_plugin_instance *inst,
+                                    void *d3d11_device,
+                                    void *d3d11_context,
+                                    void *window_handle,
+                                    const struct xrt_screen_binding *binding,
+                                    struct xrt_display_processor_d3d11 **out_xdp);
 
 xrt_result_t
 glasses_dp_factory_d3d12(void *d3d12_device,

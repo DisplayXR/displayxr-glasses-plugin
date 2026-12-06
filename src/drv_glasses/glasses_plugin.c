@@ -197,6 +197,47 @@ glasses_plugin_get_display_info(struct xrt_plugin_instance *inst,
 	return true;
 }
 
+/*!
+ * Multi-screen (ADR-047 M1/M3): describe the glasses monitor when another
+ * plug-in leads the session, so its segment's views are Kooima-projected for
+ * the glasses' virtual image (metres at the virtual distance), not for the
+ * EDID's millimetres. Declines every monitor but the one claimed.
+ */
+static bool
+glasses_plugin_get_display_info_for_monitor(struct xrt_plugin_instance *inst,
+                                            const struct xrt_display_descriptor *display,
+                                            const struct xrt_display_physical *physical,
+                                            struct xrt_plugin_display_info *out_info)
+{
+	(void)inst;
+	(void)physical;
+	if (display == NULL || out_info == NULL || !g_glasses.have_monitor ||
+	    display->screen_left != g_glasses.monitor_left || display->screen_top != g_glasses.monitor_top ||
+	    out_info->struct_size <
+	        offsetof(struct xrt_plugin_display_info, supported_eye_tracking_modes) + 2 * sizeof(uint32_t)) {
+		return false;
+	}
+	const struct glasses_geometry *g = &g_glasses.geometry;
+	out_info->display_width_m = g->width_m;
+	out_info->display_height_m = g->height_m;
+	out_info->nominal_viewer_x_m = 0.0f;
+	out_info->nominal_viewer_y_m = 0.0f;
+	out_info->nominal_viewer_z_m = g->distance_m;
+	out_info->display_pixel_width = display->pixel_width;
+	out_info->display_pixel_height = display->pixel_height;
+	out_info->recommended_view_scale_x = 0.0f;
+	out_info->recommended_view_scale_y = 0.0f;
+	out_info->display_screen_left = display->screen_left;
+	out_info->display_screen_top = display->screen_top;
+	out_info->supported_eye_tracking_modes = 0x1u; // MANAGED: the DP owns the eyes
+	out_info->default_eye_tracking_mode = 0u;
+	if (out_info->struct_size >= offsetof(struct xrt_plugin_display_info, display_flags) + sizeof(uint32_t)) {
+		out_info->refresh_mhz = display->refresh_mhz;
+		out_info->display_flags |= XRT_PLUGIN_DISPLAY_FLAG_SCREEN_ORIGIN_VALID;
+	}
+	return true;
+}
+
 static uint32_t
 glasses_plugin_probe_displays(struct xrt_plugin_instance *inst,
                               const struct xrt_display_descriptor *displays,
@@ -294,6 +335,12 @@ static struct xrt_plugin_iface g_glasses_iface = {
     .set_pose_source = glasses_plugin_set_pose_source,
     .probe_displays = glasses_plugin_probe_displays,
     .get_viewer_policy = glasses_plugin_get_viewer_policy,
+    .get_display_info_for_monitor = glasses_plugin_get_display_info_for_monitor,
+#if defined(_WIN32)
+    // One process drives the Leia panel and the glasses at once (mixed-vendor
+    // segments): the glasses screen gets its own DP while leia-sr is primary.
+    .create_dp_d3d11_for_screen = glasses_dp_factory_d3d11_for_screen,
+#endif
 };
 
 
