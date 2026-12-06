@@ -227,6 +227,9 @@ static void
 glasses_dp_d3d11_destroy(struct xrt_display_processor_d3d11 *xdp)
 {
 	struct glasses_dp_d3d11 *dp = glasses_dp(xdp);
+	if (dp->per_screen) {
+		glasses_pose_stop(); // drop this DP's reference on the head-pose source
+	}
 	if (g_glasses.settings.auto_sbs) {
 		glasses_imu_request_sbs(false);
 	}
@@ -280,6 +283,13 @@ make_dp(void *d3d11_device, bool per_screen, struct xrt_display_processor_d3d11 
 	}
 
 	dp->per_screen = per_screen;
+	if (per_screen) {
+		// Another plug-in leads this session, so the glasses' xrt_device (which
+		// normally starts the head-pose source) does not exist: start it here.
+		// Reference-counted, so a primary device and several segment DPs share
+		// one IMU thread, and destroy stops it.
+		glasses_pose_start(g_glasses.settings.imu, g_glasses.settings.lock_mode);
+	}
 	dp->base.struct_size = static_cast<uint32_t>(sizeof(struct xrt_display_processor_d3d11));
 	dp->base.process_atlas = glasses_dp_d3d11_process_atlas;
 	dp->base.destroy = glasses_dp_d3d11_destroy;
