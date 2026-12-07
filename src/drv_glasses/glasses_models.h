@@ -29,6 +29,7 @@ enum glasses_imu_kind
 	GLASSES_IMU_NONE = 0,     //!< No IMU support yet → head-locked only.
 	GLASSES_IMU_XREAL_AIR = 1, //!< XREAL Air / Air 2 / Air 2 Pro / Air 2 Ultra HID protocol.
 	GLASSES_IMU_ROKID = 2,     //!< Rokid Air / Max (interrupt endpoint 0x82 on interface 2).
+	GLASSES_IMU_XREAL_ONE = 3, //!< XREAL One / One Pro: IMU over the USB NCM network link (TCP 52998).
 	GLASSES_IMU_SIM = 99,     //!< Scripted yaw sweep, for testing without hardware.
 };
 
@@ -59,6 +60,10 @@ static const struct glasses_model glasses_models[] = {
 	{"xreal-air-2",        "XREAL Air 2",           0x3318, 0x0428, NULL,    46.0f, 4.0f, 1920, 1080, GLASSES_IMU_XREAL_AIR},
 	{"xreal-air-2-pro",    "XREAL Air 2 Pro",       0x3318, 0x0432, NULL,    46.0f, 4.0f, 1920, 1080, GLASSES_IMU_XREAL_AIR},
 	{"xreal-air-2-ultra",  "XREAL Air 2 Ultra",     0x3318, 0x0426, NULL,    52.0f, 4.0f, 1920, 1080, GLASSES_IMU_XREAL_AIR},
+	// XREAL One: PID read off a real unit (2026-12-06). It also exposes HID
+	// interfaces, which is how it is detected; the IMU itself is on the network
+	// link. One Pro: PID unconfirmed - set MODEL=xreal-one to use this backend.
+	{"xreal-one",          "XREAL One",             0x3318, 0x0438, NULL,    50.0f, 4.0f, 1920, 1080, GLASSES_IMU_XREAL_ONE},
 	// Rokid: one PID for Air and Max, told apart by the USB product string
 	// (upstream Monado rokid driver / ar-drivers). FOV = the vendor's stated
 	// diagonal; the virtual distance is not verified - tune VIRTUAL_DISTANCE_M.

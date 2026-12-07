@@ -27,6 +27,7 @@
 
 #include "xrt/xrt_display_metrics.h"
 #include "xrt/xrt_display_processor_d3d11.h"
+#include "xrt/xrt_plugin.h" // struct xrt_screen_binding
 
 #include "os/os_time.h"
 #include "util/u_logging.h"
@@ -49,6 +50,9 @@ struct glasses_dp_d3d11
 	ID3D11PixelShader *ps;
 	ID3D11SamplerState *sampler;
 	ID3D11Buffer *warp_cb;
+	//! Made by the per-screen factory: one segment of a window shared with
+	//! other screens' DPs, so output stays inside the canvas.
+	bool per_screen;
 };
 
 static inline struct glasses_dp_d3d11 *
@@ -83,14 +87,6 @@ glasses_dp_d3d11_process_atlas(struct xrt_display_processor_d3d11 *xdp,
 	(void)view_width;
 	(void)view_height;
 	(void)format;
-	// SCANOUT scope: the canvas is the whole panel. A windowed canvas cannot
-	// be shown correctly on SBS glasses (each eye sees half the window), so
-	// it is drawn panel-wide like any other frame.
-	(void)canvas_offset_x;
-	(void)canvas_offset_y;
-	(void)canvas_width;
-	(void)canvas_height;
-
 	struct glasses_dp_d3d11 *dp = glasses_dp(xdp);
 	ID3D11DeviceContext *ctx = static_cast<ID3D11DeviceContext *>(d3d11_context);
 	ID3D11ShaderResourceView *srv = static_cast<ID3D11ShaderResourceView *>(atlas_srv);
@@ -98,17 +94,47 @@ glasses_dp_d3d11_process_atlas(struct xrt_display_processor_d3d11 *xdp,
 		return;
 	}
 
+	// The primary DP has SCANOUT scope: the canvas is the whole panel. A
+	// windowed canvas cannot be shown correctly on SBS glasses (each eye sees
+	// half the window), so it is drawn panel-wide like any other frame.
+	// A per-screen DP shares the back buffer with other screens' DPs: it must
+	// draw only its segment (viewport AND scissor = canvas) and never clear.
+	int32_t ox = 0, oy = 0;
+	uint32_t w = target_width, h = target_height;
+	if (dp->per_screen && canvas_width > 0 && canvas_height > 0) {
+		ox = canvas_offset_x;
+		oy = canvas_offset_y;
+		w = canvas_width;
+		h = canvas_height;
+	}
+
 	glasses_settings_poll();
 
+	// The SBS-or-mono decision follows the drawn area, so a segment that is
+	// the whole glasses monitor (3840x1080) is split per eye like the panel.
 	struct glasses_warp_constants cb;
-	glasses_dp_compute_warp(tile_columns * tile_rows, tile_columns, tile_rows, target_width, target_height, &cb);
+	glasses_dp_compute_warp(tile_columns * tile_rows, tile_columns, tile_rows, w, h, &cb);
+	if (dp->per_screen && g_glasses.have_monitor && g_glasses.monitor_width > 0 &&
+	    (w * 100 < g_glasses.monitor_width * 98 || h * 100 < g_glasses.monitor_height * 98)) {
+		// Only part of the window is on the glasses. SBS glasses split their
+		// signal per eye, so a partial segment lands in one eye's half and can
+		// never fuse. Draw black there instead (see-through on the glasses'
+		// additive optics): zero homographies make every pixel miss the screen.
+		memset(cb.h, 0, sizeof(cb.h));
+	}
 	ctx->UpdateSubresource(dp->warp_cb, 0, nullptr, &cb, 0, 0);
 
 	D3D11_VIEWPORT vp = {};
-	vp.Width = (float)target_width;
-	vp.Height = (float)target_height;
+	vp.TopLeftX = (float)ox;
+	vp.TopLeftY = (float)oy;
+	vp.Width = (float)w;
+	vp.Height = (float)h;
 	vp.MaxDepth = 1.0f;
 	ctx->RSSetViewports(1, &vp);
+	if (dp->per_screen) {
+		D3D11_RECT sc = {ox, oy, ox + (LONG)w, oy + (LONG)h};
+		ctx->RSSetScissorRects(1, &sc);
+	}
 
 	ctx->VSSetShader(dp->vs, nullptr, 0);
 	ctx->PSSetShader(dp->ps, nullptr, 0);
@@ -209,6 +235,9 @@ static void
 glasses_dp_d3d11_destroy(struct xrt_display_processor_d3d11 *xdp)
 {
 	struct glasses_dp_d3d11 *dp = glasses_dp(xdp);
+	if (dp->per_screen) {
+		glasses_pose_stop(); // drop this DP's reference on the head-pose source
+	}
 	if (g_glasses.settings.auto_sbs) {
 		glasses_imu_request_sbs(false);
 	}
@@ -248,15 +277,9 @@ compile_shader(const char *src, const char *target, ID3DBlob **out_blob)
 	return hr;
 }
 
-extern "C" xrt_result_t
-glasses_dp_factory_d3d11(void *d3d11_device,
-                         void *d3d11_context,
-                         void *window_handle,
-                         struct xrt_display_processor_d3d11 **out_xdp)
+static xrt_result_t
+make_dp(void *d3d11_device, bool per_screen, struct xrt_display_processor_d3d11 **out_xdp)
 {
-	(void)d3d11_context;
-	(void)window_handle;
-
 	ID3D11Device *device = static_cast<ID3D11Device *>(d3d11_device);
 	if (out_xdp == nullptr || device == nullptr) {
 		return XRT_ERROR_DEVICE_CREATION_FAILED;
@@ -267,6 +290,14 @@ glasses_dp_factory_d3d11(void *d3d11_device,
 		return XRT_ERROR_ALLOCATION;
 	}
 
+	dp->per_screen = per_screen;
+	if (per_screen) {
+		// Another plug-in leads this session, so the glasses' xrt_device (which
+		// normally starts the head-pose source) does not exist: start it here.
+		// Reference-counted, so a primary device and several segment DPs share
+		// one IMU thread, and destroy stops it.
+		glasses_pose_start(g_glasses.settings.imu, g_glasses.settings.lock_mode);
+	}
 	dp->base.struct_size = static_cast<uint32_t>(sizeof(struct xrt_display_processor_d3d11));
 	dp->base.process_atlas = glasses_dp_d3d11_process_atlas;
 	dp->base.destroy = glasses_dp_d3d11_destroy;
@@ -332,8 +363,52 @@ glasses_dp_factory_d3d11(void *d3d11_device,
 		return XRT_ERROR_DEVICE_CREATION_FAILED;
 	}
 
-	U_LOG_I("glasses D3D11: SBS warp DP created (%s-locked)",
-	        glasses_pose_get_mode() == GLASSES_LOCK_WORLD ? "world" : "head");
+	U_LOG_I("glasses D3D11: SBS warp DP created (%s-locked%s)",
+	        glasses_pose_get_mode() == GLASSES_LOCK_WORLD ? "world" : "head", per_screen ? ", per-screen" : "");
 	*out_xdp = &dp->base;
 	return XRT_SUCCESS;
+}
+
+extern "C" xrt_result_t
+glasses_dp_factory_d3d11(void *d3d11_device,
+                         void *d3d11_context,
+                         void *window_handle,
+                         struct xrt_display_processor_d3d11 **out_xdp)
+{
+	(void)d3d11_context;
+	(void)window_handle;
+	return make_dp(d3d11_device, false, out_xdp);
+}
+
+/*!
+ * Per-screen factory: the glasses monitor's DP when the window's session is
+ * led by another plug-in (leia-sr primary) — a window on the glasses, or the
+ * glasses part of a window spanning the Leia panel and the glasses. The
+ * window handle (non-NULL only for the screen holding most of the window) is
+ * not needed: the warp depends on head pose, not window phase.
+ */
+extern "C" xrt_result_t
+glasses_dp_factory_d3d11_for_screen(struct xrt_plugin_instance *inst,
+                                    void *d3d11_device,
+                                    void *d3d11_context,
+                                    void *window_handle,
+                                    const struct xrt_screen_binding *binding,
+                                    struct xrt_display_processor_d3d11 **out_xdp)
+{
+	(void)inst;
+	(void)d3d11_context;
+	if (binding == nullptr) {
+		return XRT_ERROR_DEVICE_CREATION_FAILED;
+	}
+	// The runtime only asks for screens this plug-in won, so a mismatch is
+	// worth a log line (e.g. a scaled-desktop coordinate space), not a refusal.
+	if (g_glasses.have_monitor && (binding->desktop_left != g_glasses.monitor_left ||
+	                               binding->desktop_top != g_glasses.monitor_top)) {
+		U_LOG_W("glasses D3D11: per-screen binding at (%d,%d), the claimed glasses monitor at (%d,%d)",
+		        binding->desktop_left, binding->desktop_top, g_glasses.monitor_left, g_glasses.monitor_top);
+	}
+	U_LOG_W("glasses D3D11: per-screen DP for monitor %ux%u at (%d,%d), %s", binding->desktop_width,
+	        binding->desktop_height, binding->desktop_left, binding->desktop_top,
+	        window_handle != nullptr ? "window-holding" : "windowless");
+	return make_dp(d3d11_device, true, out_xdp);
 }

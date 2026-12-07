@@ -182,6 +182,14 @@ glasses_hmd_create(void)
 	}
 	u_distortion_mesh_set_none(&hmd->base);
 
+	// The glasses are optical see-through: black is transparent. Advertise
+	// ADDITIVE and ALPHA_BLEND next to the default OPAQUE the helper above just
+	// installed (it resets the list, so this must come after it). Without them,
+	// a transparent app (e.g. the Avatar demo, environmentBlendMode 3) has every
+	// xrEndFrame rejected with XR_ERROR_ENVIRONMENT_BLEND_MODE_UNSUPPORTED.
+	hmd->base.hmd->blend_modes[hmd->base.hmd->blend_mode_count++] = XRT_BLEND_MODE_ADDITIVE;
+	hmd->base.hmd->blend_modes[hmd->base.hmd->blend_mode_count++] = XRT_BLEND_MODE_ALPHA_BLEND;
+
 	// Start the head-orientation source (no-op thread for IMU-less models).
 	glasses_pose_start(s->imu, s->lock_mode);
 

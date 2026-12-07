@@ -45,6 +45,7 @@ set(GLASSES_SOURCES
     imu/imu_backend.h
     imu/imu_xreal_air.c
     imu/imu_rokid.c
+    imu/imu_xreal_one.c
     imu/glasses_libusb.c
     imu/glasses_libusb.h
 )
@@ -87,6 +88,7 @@ if(WIN32)
         aux_math
         drv_includes
         d3d11 d3d12 d3dcompiler dxgi
+        ws2_32 # XREAL One IMU over the USB network link
         # OpenGL DP: GLAD (loaded per module, see glasses_dp_gl.c) + opengl32.
         aux_ogl opengl32
     )
