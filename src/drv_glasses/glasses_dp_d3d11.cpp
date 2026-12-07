@@ -114,6 +114,14 @@ glasses_dp_d3d11_process_atlas(struct xrt_display_processor_d3d11 *xdp,
 	// the whole glasses monitor (3840x1080) is split per eye like the panel.
 	struct glasses_warp_constants cb;
 	glasses_dp_compute_warp(tile_columns * tile_rows, tile_columns, tile_rows, w, h, &cb);
+	if (dp->per_screen && g_glasses.have_monitor && g_glasses.monitor_width > 0 &&
+	    (w * 100 < g_glasses.monitor_width * 98 || h * 100 < g_glasses.monitor_height * 98)) {
+		// Only part of the window is on the glasses. SBS glasses split their
+		// signal per eye, so a partial segment lands in one eye's half and can
+		// never fuse. Draw black there instead (see-through on the glasses'
+		// additive optics): zero homographies make every pixel miss the screen.
+		memset(cb.h, 0, sizeof(cb.h));
+	}
 	ctx->UpdateSubresource(dp->warp_cb, 0, nullptr, &cb, 0, 0);
 
 	D3D11_VIEWPORT vp = {};
