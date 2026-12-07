@@ -54,7 +54,11 @@ The tests need no runtime and no glasses:
 - `smoke_xreal_one`: with no glasses, `ABSENT` and an invalid pose. With an XREAL One plugged in, it checks a live
   pose instead.
 
-## Try it in the runtime (needs runtime 2.75.0 or later)
+## Try it in the runtime (runtime 2.73.1 or later)
+
+The input ABI (1) and the navigation role are the same in 2.73.1 and 2.75.0, so an installed 2.73.1 runtime
+loads this provider as is. (Only the `net_input` NAV message, used by `displayxr-xreal-live`'s `bridge --nav`, needs
+2.75.0.)
 
 Register the dev build from an elevated prompt in a runtime checkout. The script writes the provider row and the
 allowlist row for the exact DLL:
@@ -71,15 +75,23 @@ should sweep left and right. With an XREAL One, it should turn with the wearer's
 ## Verified with an XREAL One
 
 - **Live pose.** `smoke_xreal_one` passes with the glasses attached, in both `full` and `yaw` mode.
+- **Inside the runtime (installed 2.73.1, XREAL One attached).** Registered with `register_dev_plugin.bat`, the loader
+  negotiates it (`plugin_api=1`) and the input arbiter lists it first with its navigation device. When the glasses'
+  stream opens, it reports the hardware present and the rig role moves from the runtime's fly camera to
+  `XR glasses navigation` (arbiter generation 2). The rig composer then takes its pose. Checked with the hosted cube
+  test app both in-process (`XRT_FORCE_MODE=native`) and through the service (`XRT_FORCE_MODE=ipc`, the service
+  restarted so it loads the provider).
 - **Two readers on TCP 52998.** The glasses accept two connections at once, and each gets the full IMU stream
   (about 190 KB/s each). The display plug-in (world-lock on the glasses) and this provider can each open their own
   reader; they do not need to share one.
 
 ## Not verified yet
 
-- **Inside a runtime.** Every check so far runs outside the runtime. The next step is `selftest` and a hosted app on runtime
-  2.75.0, first with `SOURCE=sim`, then with the glasses, then under `XRT_FORCE_MODE=ipc` (the rig composer is
-  service-side there).
+- **Watching the panel.** The runtime checks above come from the runtime's logs: role assignment and the rig composer
+  taking the pose. Nobody has yet worn the glasses and watched the panel's camera turn with them. `SOURCE=sim` and
+  `ROTATION=yaw` have not been run inside the runtime either.
+- **The `Version` column.** `register_dev_plugin.bat` does not write the row's `Version` value, so the loader logs
+  `version=''` for a dev registration. The DLL itself reports `0.1.0`; an installer row should write `Version`.
 - **Same process as the display plug-in.** The display plug-in already turns the wearer's eyes with the head. If one
   app drew the glasses and the panel in one process, a rig that also follows the head would turn the wearer's view
   twice. The intended setup is the panel app's process (spectator) using this provider, and the glasses showing
