@@ -83,6 +83,29 @@ yaw_of(struct xrt_quat q)
 	return atan2(-fx, -fz);
 }
 
+//! Pitch: + = looking up (the forward vector's elevation).
+static double
+pitch_of(struct xrt_quat q)
+{
+	double fy = -(2 * (q.y * q.z - q.w * q.x));
+	return asin(fy > 1 ? 1 : (fy < -1 ? -1 : fy));
+}
+
+//! Up: the height of the head's up vector (1 upright, -1 upside down).
+static double
+up_y_of(struct xrt_quat q)
+{
+	return 1 - 2 * (q.x * q.x + q.z * q.z);
+}
+
+//! Roll: the elevation of the head's right vector (0 for any yaw-then-pitch pose).
+static double
+roll_of(struct xrt_quat q)
+{
+	double ry = 2 * (q.x * q.y + q.w * q.z);
+	return asin(ry > 1 ? 1 : (ry < -1 ? -1 : ry));
+}
+
 int
 main(int argc, char **argv)
 {
@@ -188,6 +211,7 @@ main(int argc, char **argv)
 		const int64_t rc0 = x->inputs[1].timestamp;
 
 		double yaw_min = 1e9, yaw_max = -1e9;
+		double pitch_abs = 0, roll_abs = 0, up_min = 1;
 		for (int i = 0; i < 30; i++) {
 			const int64_t t = now_ns() + 16000000LL; // a predicted display time
 			CHECK(x->get_tracked_pose(x, XRT_INPUT_GENERIC_NAVIGATION_POSE, t, &rel) == XRT_SUCCESS);
@@ -202,14 +226,22 @@ main(int argc, char **argv)
 			double y = yaw_of(q);
 			yaw_min = y < yaw_min ? y : yaw_min;
 			yaw_max = y > yaw_max ? y : yaw_max;
+			pitch_abs = fmax(pitch_abs, fabs(pitch_of(q)));
+			roll_abs = fmax(roll_abs, fabs(roll_of(q)));
+			up_min = fmin(up_min, up_y_of(q));
 			sleep_ms(50);
 		}
 		if (sim) {
 			// The sim sweeps +-25 deg over ~10 s: 1.5 s of samples moves it.
 			CHECK(yaw_max - yaw_min > 0.05);
 			CHECK(yaw_max < 0.45 && yaw_min > -0.45);
+			CHECK(pitch_abs < 0.11); // the sim's pitch is +-0.10 rad
+			CHECK(roll_abs < 0.02);  // and it has no roll
+			CHECK(up_min > 0.99);    // and stays upright
 		}
-		printf("yaw over 1.5 s: %.1f .. %.1f deg\n", yaw_min * 57.2958, yaw_max * 57.2958);
+		printf("over 1.5 s: yaw %.1f .. %.1f deg, |pitch| <= %.1f deg, |roll| <= %.1f deg, up.y >= %.2f%s\n",
+		       yaw_min * 57.2958, yaw_max * 57.2958, pitch_abs * 57.2958, roll_abs * 57.2958, up_min,
+		       up_min < 0 ? " (upside down, e.g. lying on its top: the yaw is arbitrary then)" : "");
 
 		// The recenter level is durable: still there, unchanged, after more sweeps.
 		CHECK(x->update_inputs(x) == XRT_SUCCESS);

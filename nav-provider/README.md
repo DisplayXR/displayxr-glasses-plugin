@@ -50,7 +50,8 @@ The tests need no runtime and no glasses:
   1 rad/s turn integrating to 1 rad, the tilted start, and the tilt correction.
 - `smoke_sim_full`, `smoke_sim_yaw`: load the DLL the way the runtime's loader does, against a fake host. Checks
   ABI negotiation (a wrong major is declined), the device shape and every slot filled, valid unit poses at a
-  predicted time, the sweep moving, the durable recenter level, and the level horizon in yaw mode.
+  predicted time, the sweep moving within its yaw and pitch bounds with no roll and upright, the durable recenter
+  level, and the level horizon in yaw mode.
 - `smoke_xreal_one`: with no glasses, `ABSENT` and an invalid pose. With an XREAL One plugged in, it checks a live
   pose instead.
 
@@ -81,15 +82,22 @@ should sweep left and right. With an XREAL One, it should turn with the wearer's
   `XR glasses navigation` (arbiter generation 2). The rig composer then takes its pose. Checked with the hosted cube
   test app both in-process (`XRT_FORCE_MODE=native`) and through the service (`XRT_FORCE_MODE=ipc`, the service
   restarted so it loads the provider).
+- **Watched on the panel (2.73.1, in-process).** With `SOURCE=sim` the cube swings left and right with the ±25° sweep.
+  Worn by a viewer facing the panel, the camera follows the head: the cube moves across the screen as the wearer turns
+  left, right, up and down, and leaves the top or bottom when they look far up or down.
+- **Glasses lying on a desk.** XR glasses are often put down upside down, on their top. The fusion then correctly
+  reads upside down, and the starting yaw is arbitrary (gravity cannot fix it). `smoke_xreal_one` prints `up.y` and
+  says so. Worn glasses start upright and level.
 - **Two readers on TCP 52998.** The glasses accept two connections at once, and each gets the full IMU stream
   (about 190 KB/s each). The display plug-in (world-lock on the glasses) and this provider can each open their own
   reader; they do not need to share one.
 
 ## Not verified yet
 
-- **Watching the panel.** The runtime checks above come from the runtime's logs: role assignment and the rig composer
-  taking the pose. Nobody has yet worn the glasses and watched the panel's camera turn with them. `SOURCE=sim` and
-  `ROTATION=yaw` have not been run inside the runtime either.
+- **`ROTATION=yaw` inside the runtime.** Checked headless only (`smoke_sim_yaw`).
+- **A glowing ring in the cube test app.** Whenever this provider (glasses or `SOURCE=sim`) drives the rig, the
+  hosted cube app shows a soft elliptical ring around the cube that the same app without the provider never shows.
+  Neither the app nor its renderer draws one; where it comes from is a question for the runtime team.
 - **The `Version` column.** `register_dev_plugin.bat` does not write the row's `Version` value, so the loader logs
   `version=''` for a dev registration. The DLL itself reports `0.1.0`; an installer row should write `Version`.
 - **Same process as the display plug-in.** The display plug-in already turns the wearer's eyes with the head. If one
