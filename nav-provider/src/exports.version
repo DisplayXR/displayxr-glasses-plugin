@@ -1,0 +1,8 @@
+/* Copyright 2026, The DisplayXR Project */
+/* SPDX-License-Identifier: Apache-2.0 */
+{
+	global:
+		xrtInputPluginNegotiate;
+	local:
+		*;
+};

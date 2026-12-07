@@ -52,6 +52,13 @@ dependencies, and `tests/test_geometry.c` tests it against an independent ray-ca
 
 Full plan: phases 0–5 (spike → generic SBS on Windows → XREAL IMU → Linux/macOS → more vendors → Android).
 
+## Spectator view: the navigation provider
+
+[`nav-provider/`](nav-provider/README.md) builds a second DLL, `DisplayXR-XRGlassesNav.dll`. It is an input provider
+that publishes the wearer's head orientation as the runtime's rig (navigation) pose, so an SR panel's camera follows
+the wearer in every hosted app. It reuses this plug-in's IMU backends and builds against the runtime's public headers
+only. It is tested headless (fusion, simulated head, no glasses) and not yet run inside a runtime.
+
 ## Settings
 
 Set them with `displayxr-cli dp set xr-glasses <KEY> <value>`, or the environment variable
