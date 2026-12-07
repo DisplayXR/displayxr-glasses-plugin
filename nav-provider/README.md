@@ -85,6 +85,8 @@ should sweep left and right. With an XREAL One, it should turn with the wearer's
 - **Watched on the panel (2.73.1, in-process).** With `SOURCE=sim` the cube swings left and right with the ±25° sweep.
   Worn by a viewer facing the panel, the camera follows the head: the cube moves across the screen as the wearer turns
   left, right, up and down, and leaves the top or bottom when they look far up or down.
+- **`ROTATION=yaw` on the panel.** Worn, turning left and right moves the cube sideways; looking up and down or
+  tilting the head toward a shoulder leaves it at the same height and level.
 - **Glasses lying on a desk.** XR glasses are often put down upside down, on their top. The fusion then correctly
   reads upside down, and the starting yaw is arbitrary (gravity cannot fix it). `smoke_xreal_one` prints `up.y` and
   says so. Worn glasses start upright and level.
@@ -94,10 +96,10 @@ should sweep left and right. With an XREAL One, it should turn with the wearer's
 
 ## Not verified yet
 
-- **`ROTATION=yaw` inside the runtime.** Checked headless only (`smoke_sim_yaw`).
 - **A glowing ring in the cube test app.** Whenever this provider (glasses or `SOURCE=sim`) drives the rig, the
   hosted cube app shows a soft elliptical ring around the cube that the same app without the provider never shows.
-  Neither the app nor its renderer draws one; where it comes from is a question for the runtime team.
+  Neither the app nor its renderer draws one; where it comes from is a question for the runtime team. It did not
+  appear in a `ROTATION=yaw` run, so it seems tied to the rig pitching or rolling.
 - **The `Version` column.** `register_dev_plugin.bat` does not write the row's `Version` value, so the loader logs
   `version=''` for a dev registration. The DLL itself reports `0.1.0`; an installer row should write `Version`.
 - **Same process as the display plug-in.** The display plug-in already turns the wearer's eyes with the head. If one
