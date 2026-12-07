@@ -68,14 +68,18 @@ displayxr-cli selftest              :: loads, negotiates, probes; the rig role l
 Without glasses, run `displayxr-cli input set glasses-nav SOURCE sim` and start any hosted app: the panel's camera
 should sweep left and right. With an XREAL One, it should turn with the wearer's head.
 
+## Verified with an XREAL One
+
+- **Live pose.** `smoke_xreal_one` passes with the glasses attached, in both `full` and `yaw` mode.
+- **Two readers on TCP 52998.** The glasses accept two connections at once, and each gets the full IMU stream
+  (about 190 KB/s each). The display plug-in (world-lock on the glasses) and this provider can each open their own
+  reader; they do not need to share one.
+
 ## Not verified yet
 
-- **Inside a runtime.** Every check so far is headless. The next step is `selftest` and a hosted app on runtime
+- **Inside a runtime.** Every check so far runs outside the runtime. The next step is `selftest` and a hosted app on runtime
   2.75.0, first with `SOURCE=sim`, then with the glasses, then under `XRT_FORCE_MODE=ipc` (the rig composer is
   service-side there).
-- **Two readers on TCP 52998.** If the display plug-in (world-lock on the glasses) and this provider both run, both
-  open the glasses' IMU stream. Whether the glasses accept two connections at once is not known yet. If they do
-  not, the two should share one reader.
 - **Same process as the display plug-in.** The display plug-in already turns the wearer's eyes with the head. If one
   app drew the glasses and the panel in one process, a rig that also follows the head would turn the wearer's view
   twice. The intended setup is the panel app's process (spectator) using this provider, and the glasses showing
