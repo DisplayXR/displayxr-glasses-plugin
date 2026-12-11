@@ -79,7 +79,7 @@ should sweep left and right. With an XREAL One, it should turn with the wearer's
 - **Inside the runtime (installed 2.73.1, XREAL One attached).** Registered with `register_dev_plugin.bat`, the loader
   negotiates it (`plugin_api=1`) and the input arbiter lists it first with its navigation device. When the glasses'
   stream opens, it reports the hardware present and the rig role moves from the runtime's fly camera to
-  `XR glasses navigation` (arbiter generation 2). The rig composer then takes its pose. Checked with the hosted cube
+  `DisplayXR Glasses navigation` (arbiter generation 2). The rig composer then takes its pose. Checked with the hosted cube
   test app both in-process (`XRT_FORCE_MODE=native`) and through the service (`XRT_FORCE_MODE=ipc`, the service
   restarted so it loads the provider).
 - **Watched on the panel (2.73.1, in-process).** With `SOURCE=sim` the cube swings left and right with the ±25° sweep.

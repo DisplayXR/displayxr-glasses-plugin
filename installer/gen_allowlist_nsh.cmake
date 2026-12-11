@@ -12,9 +12,9 @@
 # the digest of exactly the bytes it ships — computed here, right before
 # makensis runs — and the uninstaller removes it.
 #
-# The row's data is "<dll> (DisplayXR XR Glasses installer <version>)". The
-# installer purges every row carrying that "(DisplayXR XR Glasses installer "
-# tag before writing its own (so in-place upgrades do not leave old digests
+# The row's data is "<dll> (DisplayXR Glasses installer <version>)". The
+# installer purges every row carrying that "(DisplayXR Glasses installer " tag
+# (or the pre-rename "(DisplayXR XR Glasses installer " tag) before writing its own (so in-place upgrades do not leave old digests
 # behind) and again at uninstall; rows written by any other installer, the dev
 # scripts or CI carry other notes and are never touched. Keep the tag in sync
 # with DXR_GLASSES_ALLOWLIST_OWN_NOTE in the .nsi.
@@ -43,7 +43,7 @@ foreach(_dll IN LISTS _shipped_plugins)
 	file(SHA256 "${_dll}" _hex)
 	get_filename_component(_name "${_dll}" NAME)
 	string(APPEND _write
-		"\tWriteRegStr HKLM \"Software\\DisplayXR\\Trust\\Allowlist\" \"${_hex}\" \"${_name} (DisplayXR XR Glasses installer ${VERSION})\"\n")
+		"\tWriteRegStr HKLM \"Software\\DisplayXR\\Trust\\Allowlist\" \"${_hex}\" \"${_name} (DisplayXR Glasses installer ${VERSION})\"\n")
 	string(APPEND _remove
 		"\tDeleteRegValue HKLM \"Software\\DisplayXR\\Trust\\Allowlist\" \"${_hex}\"\n")
 	message(STATUS "allowlist: ${_name} sha256=${_hex}")
