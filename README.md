@@ -1,4 +1,4 @@
-# DisplayXR XR Glasses plug-in
+# DisplayXR Glasses plug-in
 
 Runs **any DisplayXR app, unchanged**, on consumer XR display glasses (XREAL, Viture, Rokid, RayNeo, …).
 That covers OpenXR test apps, Unity, Unreal, WebXR and the shell.

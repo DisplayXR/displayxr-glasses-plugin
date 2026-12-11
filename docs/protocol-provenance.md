@@ -10,6 +10,9 @@ plugged in by USB-C.
 
 - **No vendor software.** The XREAL SDK (NRSDK) was not downloaded, and no XREAL app, account, Nebula, Beam, or
   firmware updater was used or installed on the PC where the protocol was worked out.
+- **Later SDK download.** On 2026-12-07, after the decoding was finished and the plug-in was published, the XREAL
+  Unity SDK 3.1.0 was downloaded (accepting XREAL's terms) only to check what it contains. Nothing from it is in this
+  repository or was used in this work.
 - **What Windows showed.** On plug-in the glasses enumerate as USB audio, HID, and a **USB NCM network adapter**
   ("UsbNcm Host Device"), read with `Get-PnpDevice` and `Get-NetAdapter`. The PC side gets `169.254.2.10` by DHCP
   from the glasses at `169.254.2.1`.

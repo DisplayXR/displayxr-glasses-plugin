@@ -328,11 +328,11 @@ nav_device_create(void)
 	// TYPE_OTHER: N lives in the provider's private frame F, which the runtime
 	// aligns against rather than anchors.
 	nd->origin.type = XRT_TRACKING_TYPE_OTHER;
-	snprintf(nd->origin.name, sizeof(nd->origin.name), "%s", "XR Glasses Navigation Frame");
+	snprintf(nd->origin.name, sizeof(nd->origin.name), "%s", "DisplayXR Glasses Navigation Frame");
 	nd->origin.initial_offset.orientation.w = 1.0f;
 	x->tracking_origin = &nd->origin;
 
-	snprintf(x->str, sizeof(x->str), "%s", "XR glasses navigation");
+	snprintf(x->str, sizeof(x->str), "%s", "DisplayXR Glasses navigation");
 	snprintf(x->serial, sizeof(x->serial), "%s", "GLASSES-NAV");
 
 	x->input_count = IN_COUNT;

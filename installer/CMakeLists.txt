@@ -64,7 +64,7 @@ add_custom_target(installer
         "/DSIGN_CMD=${SIGN_CMD}"
         "${CMAKE_CURRENT_SOURCE_DIR}/DisplayXRXRGlassesInstaller.nsi"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    COMMENT "Building DisplayXR XR Glasses plug-in installer..."
+    COMMENT "Building DisplayXR Glasses plug-in installer..."
     VERBATIM
 )
 add_dependencies(installer DisplayXR-XRGlasses)
