@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 
 :: ============================================================
-:: DisplayXR XR Glasses Plug-in — Local Windows Build
+:: DisplayXR Glasses Plug-in — Local Windows Build
 :: ============================================================
 :: Usage: scripts\build-windows.bat [generate|build|installer|all] [config]
 ::   generate   - CMake configure only

@@ -294,7 +294,7 @@ static struct xrt_plugin_iface g_glasses_iface = {
     .reserved_0 = 0,
 
     .id = GLASSES_PLUGIN_ID,
-    .display_name = "DisplayXR XR Glasses",
+    .display_name = "DisplayXR Glasses",
     .vendor = "The DisplayXR Project",
     .version = "0.1.0",
 
