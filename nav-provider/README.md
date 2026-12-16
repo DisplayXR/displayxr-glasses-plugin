@@ -1,4 +1,4 @@
-# XR-glasses navigation provider (`glasses-nav`)
+# DisplayXR Glasses navigation provider (`glasses-nav`)
 
 A DisplayXR **input provider** that publishes the glasses wearer's head orientation as the runtime's **rig
 (navigation) pose**. While XR glasses are plugged in, the SR panel's camera follows where the wearer looks in every

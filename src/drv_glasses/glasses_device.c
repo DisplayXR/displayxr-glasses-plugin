@@ -193,7 +193,7 @@ glasses_hmd_create(void)
 	// Start the head-orientation source (no-op thread for IMU-less models).
 	glasses_pose_start(s->imu, s->lock_mode);
 
-	u_var_add_root(hmd, "XR Glasses", true);
+	u_var_add_root(hmd, "DisplayXR Glasses", true);
 	u_var_add_pose(hmd, &hmd->pose, "pose");
 
 	U_LOG_W("glasses: created %s — virtual screen %.2f x %.2f m at %.2f m, %s-locked",
